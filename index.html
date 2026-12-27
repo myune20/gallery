@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>Kho ảnh</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:#000;color:#f5f5f7;font:16px -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 4px env(safe-area-inset-bottom)}
+[hidden]{display:none!important}
+#login{max-width:340px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
+input,button{font:inherit;border:0;border-radius:14px;padding:14px;background:#1c1c1e;color:#fff}
+button{font-weight:600}
+.primary{background:#2aabee;color:#000}
+#msg{color:#9a9aa0;font-size:14px;line-height:1.5}
+#grid{display:flex;gap:4px;align-items:flex-start;padding-top:4px}
+.col{flex:1;min-width:0;display:grid;gap:4px}
+.tile{position:relative;border-radius:14px;overflow:hidden;background:#121214;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile.v::after{content:"▶";position:absolute;right:8px;bottom:8px;background:#000a;border-radius:20px;padding:3px 9px;font-size:11px}
+#more{height:90px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;font-size:28px;padding:0;z-index:2}
+#out{display:block;margin:0 auto 30px;background:none;color:#8a8a90;font-size:14px}
+#view{position:fixed;inset:0;background:#000;z-index:5;touch-action:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#stage img,#stage video{max-width:100vw;max-height:100vh;display:block;transition:transform .2s}
+#bar{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px}
+#status{position:absolute;top:calc(14px + env(safe-area-inset-top));font-size:13px;background:#000a;padding:4px 10px;border-radius:9px}
+#status:empty{display:none}
+</style>
+</head>
+<body>
+<form id="login">
+  <h1>Kho ảnh</h1>
+  <p id="msg">Lấy api_id và api_hash tại my.telegram.org, mục API development tools.</p>
+  <input id="aid" placeholder="api_id" inputmode="numeric">
+  <input id="hash" placeholder="api_hash" autocapitalize="off" autocorrect="off">
+  <input id="ask" hidden>
+  <button class="primary" id="go">Đăng nhập</button>
+  <button type="button" id="reset">Nhập lại từ đầu</button>
+</form>
+
+<main id="app" hidden>
+  <div id="grid"></div>
+  <div id="more"></div>
+  <button id="out">Đăng xuất</button>
+  <button class="fab primary" id="add" aria-label="Thêm ảnh hoặc video">+</button>
+  <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+</main>
+
+<div id="view" hidden>
+  <div id="stage"></div>
+  <div id="status"></div>
+  <div id="bar">
+    <button id="close">Đóng</button>
+    <button id="save">Lưu về máy</button>
+    <button id="del">Xoá</button>
+  </div>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const store = k => localStorage.getItem(k) || '';
+let T, client, items = [], offsetId = 0, done = false, busy = false;
+let cols = +store('cols') || 2, heights = [], cur = -1, token = 0, file = null, url = '';
+
+/* ---------- đăng nhập ---------- */
+function ask(label, type = 'text') {
+  return new Promise(resolve => {
+    const i = $('ask');
+    i.hidden = false; i.value = ''; i.type = type; i.placeholder = label;
+    i.inputMode = type === 'password' ? 'text' : 'tel';
+    $('go').textContent = 'Tiếp tục';
+    $('login').onsubmit = e => { e.preventDefault(); if (i.value) resolve(i.value.trim()); };
+    i.focus();
+  });
+}
+async function connect() {
+  const apiId = +$('aid').value, apiHash = $('hash').value.trim();
+  if (!apiId || !apiHash) return;
+  $('msg').textContent = 'Đang tải thư viện và kết nối…';
+  try {
+    const { Buffer } = await import('https://esm.sh/buffer@6.0.3');
+    globalThis.Buffer = Buffer;
+    const mod = await import('https://esm.sh/telegram@2.26.22');
+    T = mod.TelegramClient ? mod : mod.default;
+    client = new T.TelegramClient(new T.sessions.StringSession(store('session')), apiId, apiHash,
+      { connectionRetries: 5, useWSS: true, deviceModel: 'Kho anh web', systemVersion: 'iOS', appVersion: '1.0' });
+    await client.start({
+      phoneNumber: () => ask('Số điện thoại, ví dụ +84…'),
+      phoneCode: () => { $('msg').textContent = 'Mã đăng nhập đã gửi vào app Telegram.'; return ask('Mã đăng nhập'); },
+      password: () => ask('Mật khẩu 2 bước', 'password'),
+      onError: e => { $('msg').textContent = 'Lỗi: ' + e.message; return false; }
+    });
+    localStorage.setItem('session', client.session.save());
+    localStorage.setItem('aid', apiId); localStorage.setItem('hash', apiHash);
+    $('login').hidden = true; $('app').hidden = false;
+    layout();
+    new IntersectionObserver(e => e[0].isIntersecting && load(), { rootMargin: '800px' }).observe($('more'));
+  } catch (e) {
+    $('msg').textContent = 'Không kết nối được: ' + e.message;
+  }
+}
+
+/* ---------- lưới ảnh ---------- */
+const media = m => m.media?.photo || /^(image|video)\//.test(m.media?.document?.mimeType);
+const thumbOf = m => {
+  const s = (m.photo ? m.photo.sizes : m.document.thumbs || []).filter(x => x.w);
+  return s.find(x => x.type === 'x') || s.find(x => x.type === 'm') || s.at(-1);
+};
+
+async function load() {
+  if (busy || done) return;
+  busy = true;
+  try {
+    const list = await client.getMessages('me', { limit: 60, offsetId });
+    if (!list.length) done = true;
+    else offsetId = list.at(-1).id;
+    for (const m of list) if (media(m)) { items.push(m); place(m); }
+  } catch (e) { alert('Không tải được: ' + e.message); busy = false; return; }
+  busy = false;
+  if ($('more').getBoundingClientRect().top < innerHeight + 800) load();
+}
+function layout() {
+  $('grid').replaceChildren(...Array.from({ length: cols }, () => Object.assign(document.createElement('div'), { className: 'col' })));
+  heights = Array(cols).fill(0);
+  items.forEach(place);
+}
+function place(m) {
+  if (!m.tile) {
+    const t = thumbOf(m), d = document.createElement('div');
+    m.ratio = t ? t.h / t.w : 1;
+    d.className = 'tile' + (m.document?.mimeType.startsWith('video') ? ' v' : '');
+    d.style.aspectRatio = 1 / m.ratio;
+    d.onclick = () => open(items.indexOf(m));
+    d.msg = m; m.tile = d; lazy.observe(d);
+  }
+  const i = heights.indexOf(Math.min(...heights));
+  heights[i] += m.ratio;
+  $('grid').children[i].append(m.tile);
+}
+const queue = []; let active = 0;
+const lazy = new IntersectionObserver(es => {
+  for (const e of es) if (e.isIntersecting) { lazy.unobserve(e.target); queue.push(e.target); }
+  pump();
+}, { rootMargin: '600px' });
+function pump() {
+  while (active < 4 && queue.length) {
+    const d = queue.shift(), t = thumbOf(d.msg);
+    if (!t) continue;
+    active++;
+    client.downloadMedia(d.msg, { thumb: t.type })
+      .then(b => d.append(Object.assign(new Image(), { src: URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })) })))
+      .catch(() => lazy.observe(d))
+      .finally(() => { active--; pump(); });
+  }
+}
+
+/* ---------- xem toàn màn hình ---------- */
+async function open(i) {
+  if (i < 0 || i >= items.length) return;
+  cur = i; const my = ++token, m = items[i];
+  file = null; URL.revokeObjectURL(url); zoom = 1; x = y = 0;
+  $('view').hidden = false; document.body.style.overflow = 'hidden';
+  const preview = m.tile.querySelector('img');
+  $('stage').replaceChildren(...(preview ? [preview.cloneNode()] : []));
+  $('status').textContent = 'Đang tải…';
+  try {
+    const type = m.photo ? 'image/jpeg' : m.document.mimeType;
+    const buf = await client.downloadMedia(m, {
+      progressCallback: (a, b) => { if (my === token) $('status').textContent = `Đang tải ${Math.round(Number(a) / Number(b) * 100)}%`; }
+    });
+    if (my !== token) return;
+    file = new File([buf], `tg-${m.id}.${type.split('/')[1].replace('quicktime', 'mov')}`, { type });
+    url = URL.createObjectURL(file);
+    const el = document.createElement(type.startsWith('video') ? 'video' : 'img');
+    el.src = url;
+    if (el.tagName === 'VIDEO') Object.assign(el, { controls: true, autoplay: true, playsInline: true, loop: true });
+    $('stage').replaceChildren(el);
+    $('status').textContent = '';
+  } catch (e) { if (my === token) $('status').textContent = 'Lỗi tải: ' + e.message; }
+}
+function close() {
+  token++; $('view').hidden = true; $('stage').replaceChildren(); document.body.style.overflow = '';
+}
+
+/* ---------- gesture ---------- */
+let skip, sx, sy, x = 0, y = 0, bx, by, zoom = 1, lastTap = 0;
+const move = (dx, dy, s) => { const el = $('stage').firstChild; if (el) el.style.transform = `translate(${dx}px,${dy}px) scale(${s})`; };
+const view = $('view');
+view.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; bx = x; by = y;
+  skip = e.target.closest('#bar') || (e.target.tagName === 'VIDEO' && sy > e.target.getBoundingClientRect().bottom - 70); }, { passive: true });
+view.addEventListener('touchmove', e => {
+  if (skip) return;
+  const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+  if (zoom > 1) { x = bx + dx; y = by + dy; move(x, y, zoom); }
+  else move(dx, dy, 1);
+}, { passive: true });
+view.addEventListener('touchend', e => {
+  if (skip) return;
+  const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+  if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+    if (Date.now() - lastTap < 300) { zoom = zoom > 1 ? 1 : 2.5; x = y = 0; move(0, 0, zoom); }
+    lastTap = Date.now(); return;
+  }
+  if (zoom > 1) return;
+  if (dy > 110 && dy > Math.abs(dx)) close();
+  else if (Math.abs(dx) > 70) open(cur + (dx < 0 ? 1 : -1));
+  else move(0, 0, 1);
+});
+// chụm hai ngón trên lưới để đổi số cột (Safari iOS)
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gestureend', e => {
+  e.preventDefault();
+  if (!view.hidden || $('app').hidden) return;
+  const n = Math.min(4, Math.max(1, cols + (e.scale < 1 ? 1 : -1)));
+  if (n !== cols) { cols = n; localStorage.setItem('cols', n); layout(); }
+});
+
+/* ---------- nút ---------- */
+$('close').onclick = close;
+$('save').onclick = () => {
+  if (!file) return;
+  if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
+  else Object.assign(document.createElement('a'), { href: url, download: file.name }).click();
+};
+$('del').onclick = async () => {
+  const m = items[cur];
+  if (!confirm('Xoá mục này khỏi Saved Messages? Không khôi phục được.')) return;
+  try {
+    await client.deleteMessages('me', [m.id], { revoke: true });
+    items.splice(cur, 1); close(); layout();
+  } catch (e) { alert('Không xoá được: ' + e.message); }
+};
+$('add').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const files = [...$('file').files];
+  try {
+    for (const [i, f] of files.entries()) {
+      $('add').textContent = `${i + 1}/${files.length}`;
+      await client.sendFile('me', { file: f, forceDocument: true, workers: 1 });
+    }
+  } catch (e) { alert('Không tải lên được: ' + e.message); }
+  $('add').textContent = '+'; $('file').value = '';
+  items = []; offsetId = 0; done = false; layout(); load();
+};
+$('out').onclick = async () => {
+  if (!confirm('Đăng xuất khỏi thiết bị này?')) return;
+  try { await client.invoke(new T.Api.auth.LogOut()); } catch {}
+  localStorage.clear(); location.reload();
+};
+$('reset').onclick = () => { localStorage.clear(); location.reload(); };
+$('aid').value = store('aid'); $('hash').value = store('hash');
+$('login').onsubmit = e => { e.preventDefault(); $('login').onsubmit = x => x.preventDefault(); connect(); };
+if (store('session')) connect();
+</script>
+</body>
+</html>
