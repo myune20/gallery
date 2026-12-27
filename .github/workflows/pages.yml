@@ -26,10 +26,10 @@ jobs:
           echo "export { TelegramClient, Api, sessions } from 'telegram';" > entry.js
           mkdir _site
           EMPTY=""
-          for m in fs net tls dns crypto constants socks node-localstorage graceful-fs; do EMPTY="$EMPTY --alias:$m=./empty.js"; done
+          for m in fs net tls dns constants socks node-localstorage graceful-fs; do EMPTY="$EMPTY --alias:$m=./empty.js"; done
           npx esbuild entry.js --bundle --format=esm --platform=browser --minify --keep-names \
             --define:global=globalThis --inject:./shim.js $EMPTY \
-            --alias:os=os-browserify/browser --alias:path=path-browserify --alias:stream=stream-browserify \
+            --alias:crypto=telegram/crypto/crypto --alias:os=os-browserify/browser --alias:path=path-browserify --alias:stream=stream-browserify \
             --outfile=_site/telegram.js
           sed -e "/esm.sh\/buffer/d" -e "/globalThis.Buffer = Buffer/d" -e "s#https://esm.sh/telegram@2.26.22#./telegram.js#" index.html > _site/index.html
       - uses: actions/upload-pages-artifact@v3
