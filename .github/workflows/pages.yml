@@ -1,0 +1,39 @@
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dong goi thu vien Telegram
+        run: |
+          npm install --no-save telegram@2.26.22 esbuild@0.25.0 buffer@6.0.3 process@0.11.10 events@3.3.0 util@0.12.5 assert@2.1.0 path-browserify@1.0.1 os-browserify@0.3.0 stream-browserify@3.0.0
+          echo "module.exports = {};" > empty.js
+          printf "import process from 'process';\nexport { process };\nexport { Buffer } from 'buffer';\n" > shim.js
+          echo "export { TelegramClient, Api, sessions } from 'telegram';" > entry.js
+          mkdir _site
+          EMPTY=""
+          for m in fs net tls dns crypto constants socks node-localstorage graceful-fs; do EMPTY="$EMPTY --alias:$m=./empty.js"; done
+          npx esbuild entry.js --bundle --format=esm --platform=browser --minify --keep-names \
+            --define:global=globalThis --inject:./shim.js $EMPTY \
+            --alias:os=os-browserify/browser --alias:path=path-browserify --alias:stream=stream-browserify \
+            --outfile=_site/telegram.js
+          sed -e "/esm.sh\/buffer/d" -e "/globalThis.Buffer = Buffer/d" -e "s#https://esm.sh/telegram@2.26.22#./telegram.js#" index.html > _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: d
+        uses: actions/deploy-pages@v4
