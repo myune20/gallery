@@ -18,7 +18,7 @@ input,button{font:inherit;border:0;border-radius:14px;padding:14px;background:#1
 button{font-weight:600}
 .primary{background:#2aabee;color:#000}
 #msg{color:#9a9aa0;font-size:14px;line-height:1.5}
-#grid{display:flex;gap:var(--g);align-items:flex-start;padding-top:var(--g)}
+#grid,#grid2{display:flex;gap:var(--g);align-items:flex-start;padding-top:var(--g)}
 .col{flex:1;min-width:0;display:grid;gap:var(--g)}
 .tile{position:relative;border-radius:16px;overflow:hidden;background:#1c1c1e;cursor:pointer;font-size:12px;color:#9a9aa0;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .tile img{width:100%;height:100%;object-fit:cover;display:block}
@@ -46,7 +46,9 @@ button{font-weight:600}
 </form>
 
 <main id="app" hidden>
+  <button id="bg" type="button" style="display:block;margin:8px auto 0;padding:8px 14px;font-size:13px;color:#9a9aa0"></button>
   <div id="grid"></div>
+  <div id="grid2"></div>
   <div id="more"></div>
   <button id="out">Đăng xuất</button>
   <button class="fab primary" id="add" aria-label="Thêm ảnh hoặc video">+</button>
@@ -66,9 +68,9 @@ button{font-weight:600}
 <script type="module">
 const $ = id => document.getElementById(id);
 const store = k => localStorage.getItem(k) || '';
-let T, client, items = [], offsetId = 0, done = false, busy = false;
+let T, client, items = [], gen = 0;
 const autoCols = () => Math.max(2, Math.round(innerWidth / 260));
-let cols = +store('cols') || autoCols(), heights = [], cur = -1, token = 0, file = null, url = '';
+let cols = +store('cols') || autoCols(), heights = [], cur = null, token = 0, file = null, url = '';
 
 /* ---------- đăng nhập ---------- */
 const formHidden = v => ['aid', 'hash', 'go', 'reset'].forEach(k => { $(k).hidden = v; });
@@ -106,7 +108,7 @@ async function connect() {
     navigator.storage?.persist?.().catch(() => {});
     $('login').hidden = true; $('app').hidden = false;
     layout();
-    new IntersectionObserver(e => e[0].isIntersecting && load(), { rootMargin: '800px' }).observe($('more'));
+    load();
   } catch (e) {
     formHidden(false);
     $('login').onsubmit = ev => { ev.preventDefault(); location.reload(); };
@@ -121,21 +123,30 @@ const thumbOf = m => {
   return s.find(x => x.type === 'x') || s.find(x => x.type === 'm') || s.at(-1);
 };
 
+// tải danh sách tin nhắn (chưa tải ảnh, video), mục không có ảnh bìa xếp cuối
 async function load() {
-  if (busy || done) return;
-  busy = true;
-  try {
-    const list = await client.getMessages('me', { limit: 60, offsetId });
-    if (!list.length) done = true;
-    else offsetId = list.at(-1).id;
-    for (const m of list) if (media(m)) { items.push(m); place(m); }
-  } catch (e) { alert('Không tải được: ' + e.message); busy = false; return; }
-  busy = false;
-  if ($('more').getBoundingClientRect().top < innerHeight + 800) load();
+  const g = ++gen;
+  const have = new Set((await (await covers())?.keys() || []).map(r => r.url.split('/').pop()));
+  let offsetId = 0;
+  while (g === gen) {
+    let list;
+    try { list = await client.getMessages('me', { limit: 100, offsetId }); }
+    catch (e) { alert('Không tải được: ' + e.message); return; }
+    if (g !== gen) return;
+    if (!list.length) return makeCovers();
+    offsetId = list.at(-1).id;
+    for (const m of list) if (media(m)) {
+      m.blank = isVideo(m) && !thumbOf(m) && !have.has(String(m.id));
+      items.push(m); place(m);
+    }
+    items.sort((a, b) => a.blank - b.blank);
+  }
 }
 function layout() {
-  $('grid').replaceChildren(...Array.from({ length: cols }, () => Object.assign(document.createElement('div'), { className: 'col' })));
-  heights = Array(cols).fill(0);
+  ['grid', 'grid2'].forEach((id, k) => {
+    $(id).replaceChildren(...Array.from({ length: cols }, () => Object.assign(document.createElement('div'), { className: 'col' })));
+    heights[k] = Array(cols).fill(0);
+  });
   items.forEach(place);
 }
 function place(m) {
@@ -147,9 +158,9 @@ function place(m) {
     d.onclick = () => open(items.indexOf(m));
     d.msg = m; m.tile = d; lazy.observe(d);
   }
-  const i = heights.indexOf(Math.min(...heights));
-  heights[i] += m.ratio;
-  $('grid').children[i].append(m.tile);
+  const k = m.blank ? 1 : 0, h = heights[k], i = h.indexOf(Math.min(...h));
+  h[i] += m.ratio;
+  $(k ? 'grid2' : 'grid').children[i].append(m.tile);
 }
 const queue = []; let active = 0;
 const lazy = new IntersectionObserver(es => {
@@ -161,7 +172,7 @@ function pump() {
     const d = queue.shift();
     active++;
     loadCover(d)
-      .catch(e => { d.textContent = 'Lỗi: ' + e.message; })
+      .catch(e => { console.warn(e); d.msg.blank = true; d.replaceChildren(); place(d.msg); })
       .finally(() => { active--; pump(); });
   }
 }
@@ -171,9 +182,6 @@ async function loadCover(d) {
     if (!t) {
       const saved = await (await covers())?.match(`./c/${m.id}`);
       if (saved) return showCover(d, await saved.blob());
-      const x = m.document;
-      d.style.padding = '10px';
-      d.textContent = `Video ${(Number(x.size) / 1e6).toFixed(1)} MB · ${x.mimeType} · thumbs: ${x.thumbs?.map(p => p.type).join(',') || 'không có'}`;
       return;
     }
   }
@@ -187,8 +195,8 @@ addEventListener('resize', () => {
 addEventListener('keydown', e => {
   if ($('view').hidden) return;
   if (e.key === 'Escape') close();
-  if (e.key === 'ArrowRight') open(cur + 1);
-  if (e.key === 'ArrowLeft') open(cur - 1);
+  if (e.key === 'ArrowRight') open(items.indexOf(cur) + 1);
+  if (e.key === 'ArrowLeft') open(items.indexOf(cur) - 1);
 });
 
 const isVideo = m => m.media.document?.mimeType.startsWith('video') === true;
@@ -214,25 +222,61 @@ async function videoThumb(f) {
   const src = URL.createObjectURL(f);
   try {
     await new Promise((ok, no) => {
-      v.onloadedmetadata = () => { v.currentTime = Math.min(1, v.duration / 2); };
-      v.onseeked = ok; v.onerror = no; setTimeout(no, 8000);
+      const seek = () => { v.pause(); v.currentTime = Math.min(1, v.duration / 2); };
+      v.onloadedmetadata = () => v.play().then(seek, seek);
+      v.onseeked = () => setTimeout(ok, 150); v.onerror = no; setTimeout(no, 8000);
       v.src = src; v.load();
     });
-    return new File([await frame(v)], 'thumb.jpg', { type: 'image/jpeg' });
+    const b = await frame(v);
+    return b && new File([b], 'thumb.jpg', { type: 'image/jpeg' });
   } catch {} finally { URL.revokeObjectURL(src); }
 }
+// tạo ảnh bìa ngầm: tải từng video vào RAM, cắt một khung hình, chỉ lưu ảnh nhỏ
+const MAX_BG = 50e6;
+let bg = store('bg') !== '0', making = false;
+const bgLabel = left => { $('bg').textContent = `Tạo bìa ngầm: ${bg ? 'Bật' : 'Tắt'}` + (bg && left ? ` · còn ${left}` : ''); };
+async function makeCovers() {
+  if (making) return;
+  making = true;
+  const bad = new Set(JSON.parse(store('bad') || '[]'));
+  const todo = items.filter(m => m.blank && isVideo(m) && !bad.has(m.id) && Number(m.media.document.size) <= MAX_BG && !m.tile.querySelector('img'));
+  let left = todo.length;
+  for (const m of todo) {
+    while (!$('view').hidden) await new Promise(r => setTimeout(r, 500));
+    if (!bg || document.hidden) break;
+    bgLabel(left);
+    try {
+      const buf = await client.downloadMedia(m, {});
+      const cover = await videoThumb(new Blob([buf], { type: m.media.document.mimeType }));
+      if (cover) {
+        showCover(m.tile, cover);
+        await (await covers())?.put(`./c/${m.id}`, new Response(cover)).catch(() => {});
+      } else if (!document.hidden) {
+        bad.add(m.id); localStorage.setItem('bad', JSON.stringify([...bad]));
+      }
+    } catch (e) { console.warn(e); }
+    left--;
+  }
+  making = false;
+  bgLabel(0);
+}
+bgLabel(0);
+$('bg').onclick = () => { bg = !bg; localStorage.setItem('bg', bg ? '1' : '0'); bgLabel(0); if (bg) makeCovers(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) makeCovers(); });
+
 async function saveCover(m, v) {
   if (!v.videoWidth || m.tile.querySelector('img')) return;
   const blob = await frame(v);
   if (!blob) return;
   showCover(m.tile, blob);
+  m.blank = false; items.sort((a, b) => a.blank - b.blank); layout();
   await (await covers())?.put(`./c/${m.id}`, new Response(blob)).catch(() => {});
 }
 
 /* ---------- xem toàn màn hình ---------- */
 async function open(i) {
   if (i < 0 || i >= items.length) return;
-  cur = i; const my = ++token, m = items[i];
+  const my = ++token, m = items[i]; cur = m;
   file = null; URL.revokeObjectURL(url); zoom = 1; x = y = 0;
   $('view').hidden = false; document.body.style.overflow = 'hidden';
   const preview = m.tile.querySelector('img');
@@ -279,7 +323,7 @@ view.addEventListener('touchend', e => {
   }
   if (zoom > 1) return;
   if (dy > 110 && dy > Math.abs(dx)) close();
-  else if (Math.abs(dx) > 70) open(cur + (dx < 0 ? 1 : -1));
+  else if (Math.abs(dx) > 70) open(items.indexOf(cur) + (dx < 0 ? 1 : -1));
   else move(0, 0, 1);
 });
 // chụm hai ngón trên lưới để đổi số cột (Safari iOS)
@@ -299,12 +343,12 @@ $('save').onclick = () => {
   else Object.assign(document.createElement('a'), { href: url, download: file.name }).click();
 };
 $('del').onclick = async () => {
-  const m = items[cur];
+  const m = cur;
   if (!confirm('Xoá mục này khỏi Saved Messages? Không khôi phục được.')) return;
   try {
     await client.deleteMessages('me', [m.id], { revoke: true });
     await (await covers())?.delete(`./c/${m.id}`);
-    items.splice(cur, 1); close(); layout();
+    items.splice(items.indexOf(m), 1); close(); layout();
   } catch (e) { alert('Không xoá được: ' + e.message); }
 };
 $('add').onclick = () => $('file').click();
@@ -318,7 +362,7 @@ $('file').onchange = async () => {
     }
   } catch (e) { alert('Không tải lên được: ' + e.message); }
   $('add').textContent = '+'; $('file').value = '';
-  items = []; offsetId = 0; done = false; layout(); load();
+  items = []; layout(); load();
 };
 $('out').onclick = async () => {
   if (!confirm('Đăng xuất khỏi thiết bị này?')) return;
