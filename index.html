@@ -152,17 +152,21 @@ const lazy = new IntersectionObserver(es => {
 }, { rootMargin: '600px' });
 function pump() {
   while (active < 4 && queue.length) {
-    const d = queue.shift(), t = thumbOf(d.msg);
-    if (!t && d.msg.media.document?.mimeType.startsWith('video')) { d.textContent = 'Video'; continue; }
+    const d = queue.shift();
     active++;
-    client.downloadMedia(d.msg, t ? { thumb: t.type } : {})
-      .then(b => {
-        if (!b?.length) throw new Error('dữ liệu rỗng');
-        d.replaceChildren(Object.assign(new Image(), { src: URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })) }));
-      })
+    loadCover(d)
       .catch(e => { d.textContent = 'Lỗi: ' + e.message; })
       .finally(() => { active--; pump(); });
   }
+}
+async function loadCover(d) {
+  const m = d.msg, t = thumbOf(m);
+  if (isVideo(m)) {
+    if (!t) { d.textContent = 'Video · mở một lần để tạo ảnh bìa'; return; }
+  }
+  const b = await client.downloadMedia(m, t ? { thumb: t.type } : {});
+  if (!b?.length) throw new Error('dữ liệu rỗng');
+  showCover(d, new Blob([b], { type: 'image/jpeg' }));
 }
 addEventListener('resize', () => {
   if (!store('cols') && !$('app').hidden && autoCols() !== cols) { cols = autoCols(); layout(); }
@@ -173,6 +177,39 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') open(cur + 1);
   if (e.key === 'ArrowLeft') open(cur - 1);
 });
+
+const isVideo = m => m.media.document?.mimeType.startsWith('video') === true;
+globalThis.caches?.delete('media'); // dọn video bản cũ đã lưu trên máy
+
+/* ---------- ảnh bìa video ---------- */
+function frame(v) {
+  const k = 320 / Math.max(v.videoWidth, v.videoHeight), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', .8));
+}
+function showCover(d, blob) {
+  d.replaceChildren(Object.assign(new Image(), { src: URL.createObjectURL(blob) }));
+}
+async function videoThumb(f) {
+  const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
+  const src = URL.createObjectURL(f);
+  try {
+    await new Promise((ok, no) => {
+      v.onloadedmetadata = () => { v.currentTime = Math.min(1, v.duration / 2); };
+      v.onseeked = ok; v.onerror = no; setTimeout(no, 8000);
+      v.src = src; v.load();
+    });
+    return new File([await frame(v)], 'thumb.jpg', { type: 'image/jpeg' });
+  } catch {} finally { URL.revokeObjectURL(src); }
+}
+async function saveCover(m, v) {
+  if (!v.videoWidth || m.tile.querySelector('img')) return;
+  const blob = await frame(v);
+  if (!blob) return;
+  m.ratio = v.videoHeight / v.videoWidth; m.tile.style.aspectRatio = 1 / m.ratio;
+  showCover(m.tile, blob);
+}
 
 /* ---------- xem toàn màn hình ---------- */
 async function open(i) {
@@ -185,15 +222,16 @@ async function open(i) {
   $('status').textContent = 'Đang tải…';
   try {
     const type = m.photo ? 'image/jpeg' : m.document.mimeType;
-    const buf = await client.downloadMedia(m, {
+    const blob = new Blob([await client.downloadMedia(m, {
       progressCallback: (a, b) => { if (my === token) $('status').textContent = `Đang tải ${Math.round(Number(a) / Number(b) * 100)}%`; }
-    });
+    })], { type });
     if (my !== token) return;
-    file = new File([buf], `tg-${m.id}.${type.split('/')[1].replace('quicktime', 'mov')}`, { type });
+    file = new File([blob], `tg-${m.id}.${type.split('/')[1].replace('quicktime', 'mov')}`, { type });
     url = URL.createObjectURL(file);
     const el = document.createElement(type.startsWith('video') ? 'video' : 'img');
     el.src = url;
     if (el.tagName === 'VIDEO') Object.assign(el, { controls: true, autoplay: true, playsInline: true, loop: true });
+    if (el.tagName === 'VIDEO') el.addEventListener('timeupdate', () => saveCover(m, el).catch(() => {}), { once: true });
     $('stage').replaceChildren(el);
     $('status').textContent = '';
   } catch (e) { if (my === token) $('status').textContent = 'Lỗi tải: ' + e.message; }
@@ -256,7 +294,8 @@ $('file').onchange = async () => {
   try {
     for (const [i, f] of files.entries()) {
       $('add').textContent = `${i + 1}/${files.length}`;
-      await client.sendFile('me', { file: f, forceDocument: true, workers: 1 });
+      const thumb = f.type.startsWith('video') ? await videoThumb(f) : undefined;
+      await client.sendFile('me', { file: f, thumb, forceDocument: true, workers: 1 });
     }
   } catch (e) { alert('Không tải lên được: ' + e.message); }
   $('add').textContent = '+'; $('file').value = '';
