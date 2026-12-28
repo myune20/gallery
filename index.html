@@ -25,11 +25,11 @@ button{font-weight:600}
 .tile.v::after{content:"▶";position:absolute;right:8px;bottom:8px;background:#000a;border-radius:20px;padding:3px 9px;font-size:11px}
 @media(hover:hover){.tile:hover{filter:brightness(.8)}}
 #more{height:90px}
-.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;font-size:28px;padding:0;z-index:2}
 #out{display:block;margin:0 auto 30px;background:none;color:#8a8a90;font-size:14px}
 #view{position:fixed;inset:0;background:#000;z-index:5;touch-action:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#stage img,#stage video{max-width:100vw;max-height:100vh;display:block;transition:transform .2s}
-#bar{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px}
+#stage img,#stage video{max-width:100vw;max-height:calc(100vh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:block;transition:transform .2s}
+#close{position:absolute;left:12px;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;padding:0;border-radius:50%;background:#1c1c1ecc;font-size:18px;z-index:1}
+#view{padding:calc(60px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom))}
 #status{position:absolute;top:calc(14px + env(safe-area-inset-top));font-size:13px;background:#000a;padding:4px 10px;border-radius:9px}
 #status:empty{display:none}
 </style>
@@ -51,18 +51,12 @@ button{font-weight:600}
   <div id="grid2"></div>
   <div id="more"></div>
   <button id="out">Log out</button>
-  <button class="fab primary" id="add" aria-label="Add photos or videos">+</button>
-  <input type="file" id="file" accept="image/*,video/*" multiple hidden>
 </main>
 
 <div id="view" hidden>
   <div id="stage"></div>
   <div id="status"></div>
-  <div id="bar">
-    <button id="close">Close</button>
-    <button id="save">Save to device</button>
-    <button id="del">Delete</button>
-  </div>
+  <button id="close" aria-label="Close">✕</button>
 </div>
 
 <script type="module">
@@ -70,7 +64,7 @@ const $ = id => document.getElementById(id);
 const store = k => localStorage.getItem(k) || '';
 let T, client, items = [], gen = 0;
 const autoCols = () => Math.max(2, Math.round(innerWidth / 260));
-let cols = +store('cols') || autoCols(), heights = [], cur = null, token = 0, file = null, url = '';
+let cols = +store('cols') || autoCols(), heights = [], cur = null, token = 0, url = '';
 
 /* ---------- đăng nhập ---------- */
 const formHidden = v => ['aid', 'hash', 'go', 'reset'].forEach(k => { $(k).hidden = v; });
@@ -279,7 +273,7 @@ async function saveCover(m, v) {
 async function open(i) {
   if (i < 0 || i >= items.length) return;
   const my = ++token, m = items[i]; cur = m;
-  file = null; URL.revokeObjectURL(url); zoom = 1; x = y = 0;
+  URL.revokeObjectURL(url); zoom = 1; x = y = 0;
   $('view').hidden = false; document.body.style.overflow = 'hidden';
   const preview = m.tile.querySelector('img');
   $('stage').replaceChildren(...(preview ? [preview.cloneNode()] : []));
@@ -290,8 +284,7 @@ async function open(i) {
       progressCallback: (a, b) => { if (my === token) $('status').textContent = `Loading ${Math.round(Number(a) / Number(b) * 100)}%`; }
     })], { type });
     if (my !== token) return;
-    file = new File([blob], `tg-${m.id}.${type.split('/')[1].replace('quicktime', 'mov')}`, { type });
-    url = URL.createObjectURL(file);
+    url = URL.createObjectURL(blob);
     const el = document.createElement(type.startsWith('video') ? 'video' : 'img');
     el.src = url;
     if (el.tagName === 'VIDEO') Object.assign(el, { controls: true, autoplay: true, playsInline: true, loop: true });
@@ -309,7 +302,7 @@ let skip, sx, sy, x = 0, y = 0, bx, by, zoom = 1, lastTap = 0;
 const move = (dx, dy, s) => { const el = $('stage').firstChild; if (el) el.style.transform = `translate(${dx}px,${dy}px) scale(${s})`; };
 const view = $('view');
 view.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; bx = x; by = y;
-  skip = e.target.closest('#bar') || (e.target.tagName === 'VIDEO' && sy > e.target.getBoundingClientRect().bottom - 70); }, { passive: true });
+  skip = e.target.closest('#close') || (e.target.tagName === 'VIDEO' && sy > e.target.getBoundingClientRect().bottom - 70); }, { passive: true });
 view.addEventListener('touchmove', e => {
   if (skip) return;
   const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
@@ -339,33 +332,6 @@ document.addEventListener('gestureend', e => {
 
 /* ---------- nút ---------- */
 $('close').onclick = close;
-$('save').onclick = () => {
-  if (!file) return;
-  if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
-  else Object.assign(document.createElement('a'), { href: url, download: file.name }).click();
-};
-$('del').onclick = async () => {
-  const m = cur;
-  if (!confirm('Delete this from Saved Messages? This cannot be undone.')) return;
-  try {
-    await client.deleteMessages('me', [m.id], { revoke: true });
-    await (await covers())?.delete(`./c/${m.id}`);
-    items.splice(items.indexOf(m), 1); close(); layout();
-  } catch (e) { alert('Could not delete: ' + e.message); }
-};
-$('add').onclick = () => $('file').click();
-$('file').onchange = async () => {
-  const files = [...$('file').files];
-  try {
-    for (const [i, f] of files.entries()) {
-      $('add').textContent = `${i + 1}/${files.length}`;
-      const thumb = f.type.startsWith('video') ? await videoThumb(f) : undefined;
-      await client.sendFile('me', { file: f, thumb, forceDocument: true, workers: 1 });
-    }
-  } catch (e) { alert('Upload failed: ' + e.message); }
-  $('add').textContent = '+'; $('file').value = '';
-  items = []; layout(); load();
-};
 $('out').onclick = async () => {
   if (!confirm('Log out on this device?')) return;
   try { await client.invoke(new T.Api.auth.LogOut()); } catch {}
