@@ -71,7 +71,9 @@ const autoCols = () => Math.max(2, Math.round(innerWidth / 260));
 let cols = +store('cols') || autoCols(), heights = [], cur = -1, token = 0, file = null, url = '';
 
 /* ---------- đăng nhập ---------- */
+const formHidden = v => ['aid', 'hash', 'go', 'reset'].forEach(k => { $(k).hidden = v; });
 function ask(label, type = 'text') {
+  $('go').hidden = $('reset').hidden = false;
   return new Promise(resolve => {
     const i = $('ask');
     i.hidden = false; i.value = ''; i.type = type; i.placeholder = label;
@@ -84,7 +86,8 @@ function ask(label, type = 'text') {
 async function connect() {
   const apiId = +$('aid').value, apiHash = $('hash').value.trim();
   if (!apiId || !apiHash) return;
-  $('msg').textContent = 'Đang tải thư viện và kết nối…';
+  formHidden(!!store('session'));
+  $('msg').textContent = store('session') ? 'Đang mở kho ảnh…' : 'Đang tải thư viện và kết nối…';
   try {
     const { Buffer } = await import('https://esm.sh/buffer@6.0.3');
     globalThis.Buffer = Buffer;
@@ -100,10 +103,13 @@ async function connect() {
     });
     localStorage.setItem('session', client.session.save());
     localStorage.setItem('aid', apiId); localStorage.setItem('hash', apiHash);
+    navigator.storage?.persist?.().catch(() => {});
     $('login').hidden = true; $('app').hidden = false;
     layout();
     new IntersectionObserver(e => e[0].isIntersecting && load(), { rootMargin: '800px' }).observe($('more'));
   } catch (e) {
+    formHidden(false);
+    $('login').onsubmit = ev => { ev.preventDefault(); location.reload(); };
     $('msg').textContent = 'Không kết nối được: ' + e.message;
   }
 }
@@ -162,7 +168,14 @@ function pump() {
 async function loadCover(d) {
   const m = d.msg, t = thumbOf(m);
   if (isVideo(m)) {
-    if (!t) { d.textContent = 'Video · mở một lần để tạo ảnh bìa'; return; }
+    if (!t) {
+      const saved = await (await covers())?.match(`./c/${m.id}`);
+      if (saved) return showCover(d, await saved.blob());
+      const x = m.document;
+      d.style.padding = '10px';
+      d.textContent = `Video ${(Number(x.size) / 1e6).toFixed(1)} MB · ${x.mimeType} · thumbs: ${x.thumbs?.map(p => p.type).join(',') || 'không có'}`;
+      return;
+    }
   }
   const b = await client.downloadMedia(m, t ? { thumb: t.type } : {});
   if (!b?.length) throw new Error('dữ liệu rỗng');
@@ -180,6 +193,7 @@ addEventListener('keydown', e => {
 
 const isVideo = m => m.media.document?.mimeType.startsWith('video') === true;
 globalThis.caches?.delete('media'); // dọn video bản cũ đã lưu trên máy
+const covers = () => globalThis.caches ? caches.open('covers').catch(() => null) : null;
 
 /* ---------- ảnh bìa video ---------- */
 function frame(v) {
@@ -189,7 +203,11 @@ function frame(v) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', .8));
 }
 function showCover(d, blob) {
-  d.replaceChildren(Object.assign(new Image(), { src: URL.createObjectURL(blob) }));
+  const img = new Image();
+  img.onload = () => { d.msg.ratio = img.naturalHeight / img.naturalWidth; d.style.aspectRatio = 1 / d.msg.ratio; };
+  img.src = URL.createObjectURL(blob);
+  d.style.padding = '';
+  d.replaceChildren(img);
 }
 async function videoThumb(f) {
   const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
@@ -207,8 +225,8 @@ async function saveCover(m, v) {
   if (!v.videoWidth || m.tile.querySelector('img')) return;
   const blob = await frame(v);
   if (!blob) return;
-  m.ratio = v.videoHeight / v.videoWidth; m.tile.style.aspectRatio = 1 / m.ratio;
   showCover(m.tile, blob);
+  await (await covers())?.put(`./c/${m.id}`, new Response(blob)).catch(() => {});
 }
 
 /* ---------- xem toàn màn hình ---------- */
@@ -285,6 +303,7 @@ $('del').onclick = async () => {
   if (!confirm('Xoá mục này khỏi Saved Messages? Không khôi phục được.')) return;
   try {
     await client.deleteMessages('me', [m.id], { revoke: true });
+    await (await covers())?.delete(`./c/${m.id}`);
     items.splice(cur, 1); close(); layout();
   } catch (e) { alert('Không xoá được: ' + e.message); }
 };
@@ -304,9 +323,10 @@ $('file').onchange = async () => {
 $('out').onclick = async () => {
   if (!confirm('Đăng xuất khỏi thiết bị này?')) return;
   try { await client.invoke(new T.Api.auth.LogOut()); } catch {}
+  await globalThis.caches?.delete('covers');
   localStorage.clear(); location.reload();
 };
-$('reset').onclick = () => { localStorage.clear(); location.reload(); };
+$('reset').onclick = async () => { await globalThis.caches?.delete('covers'); localStorage.clear(); location.reload(); };
 $('aid').value = store('aid'); $('hash').value = store('hash');
 $('login').onsubmit = e => { e.preventDefault(); $('login').onsubmit = x => x.preventDefault(); connect(); };
 if (store('session')) connect();
