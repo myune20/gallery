@@ -235,7 +235,7 @@ async function videoThumb(f) {
 const MAX_BG = 50e6;
 let bg = store('bg') !== '0', making = false;
 const tried = new Set();
-const bgLabel = left => { $('bg').textContent = `Background covers: ${bg ? 'On' : 'Off'}` + (bg && left ? ` · ${left} left` : ''); };
+const bgLabel = () => { $('bg').textContent = `Background covers: ${bg ? 'On' : 'Off'}`; };
 async function makeCovers() {
   if (making) return;
   making = true;
@@ -246,7 +246,7 @@ async function makeCovers() {
     const m = todo[0];
     while (!$('view').hidden) await new Promise(r => setTimeout(r, 500));
     if (!bg || document.hidden) break;
-    bgLabel(todo.length);
+    bgLabel();
     tried.add(m.id);
     try {
       const buf = await client.downloadMedia(m, {});
@@ -260,10 +260,10 @@ async function makeCovers() {
     } catch (e) { console.warn(e); }
   }
   making = false;
-  bgLabel(0);
+  bgLabel();
 }
-bgLabel(0);
-$('bg').onclick = () => { bg = !bg; localStorage.setItem('bg', bg ? '1' : '0'); bgLabel(0); if (bg) makeCovers(); };
+bgLabel();
+$('bg').onclick = () => { bg = !bg; localStorage.setItem('bg', bg ? '1' : '0'); bgLabel(); if (bg) makeCovers(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) makeCovers(); });
 
 async function saveCover(m, v) {
