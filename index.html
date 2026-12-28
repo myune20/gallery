@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<title>Kho ảnh</title>
+<title>Gallery</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -36,13 +36,13 @@ button{font-weight:600}
 </head>
 <body>
 <form id="login">
-  <h1>Kho ảnh</h1>
-  <p id="msg">Lấy api_id và api_hash tại my.telegram.org, mục API development tools.</p>
+  <h1>Gallery</h1>
+  <p id="msg">Get your api_id and api_hash at my.telegram.org, under API development tools.</p>
   <input id="aid" placeholder="api_id" inputmode="numeric">
   <input id="hash" placeholder="api_hash" autocapitalize="off" autocorrect="off">
   <input id="ask" hidden>
-  <button class="primary" id="go">Đăng nhập</button>
-  <button type="button" id="reset">Nhập lại từ đầu</button>
+  <button class="primary" id="go">Log in</button>
+  <button type="button" id="reset">Start over</button>
 </form>
 
 <main id="app" hidden>
@@ -50,8 +50,8 @@ button{font-weight:600}
   <div id="grid"></div>
   <div id="grid2"></div>
   <div id="more"></div>
-  <button id="out">Đăng xuất</button>
-  <button class="fab primary" id="add" aria-label="Thêm ảnh hoặc video">+</button>
+  <button id="out">Log out</button>
+  <button class="fab primary" id="add" aria-label="Add photos or videos">+</button>
   <input type="file" id="file" accept="image/*,video/*" multiple hidden>
 </main>
 
@@ -59,9 +59,9 @@ button{font-weight:600}
   <div id="stage"></div>
   <div id="status"></div>
   <div id="bar">
-    <button id="close">Đóng</button>
-    <button id="save">Lưu về máy</button>
-    <button id="del">Xoá</button>
+    <button id="close">Close</button>
+    <button id="save">Save to device</button>
+    <button id="del">Delete</button>
   </div>
 </div>
 
@@ -80,7 +80,7 @@ function ask(label, type = 'text') {
     const i = $('ask');
     i.hidden = false; i.value = ''; i.type = type; i.placeholder = label;
     i.inputMode = type === 'password' ? 'text' : 'tel';
-    $('go').textContent = 'Tiếp tục';
+    $('go').textContent = 'Continue';
     $('login').onsubmit = e => { e.preventDefault(); if (i.value) resolve(i.value.trim()); };
     i.focus();
   });
@@ -89,7 +89,7 @@ async function connect() {
   const apiId = +$('aid').value, apiHash = $('hash').value.trim();
   if (!apiId || !apiHash) return;
   formHidden(!!store('session'));
-  $('msg').textContent = store('session') ? 'Đang mở kho ảnh…' : 'Đang tải thư viện và kết nối…';
+  $('msg').textContent = store('session') ? 'Opening your gallery…' : 'Loading and connecting…';
   try {
     const { Buffer } = await import('https://esm.sh/buffer@6.0.3');
     globalThis.Buffer = Buffer;
@@ -98,10 +98,10 @@ async function connect() {
     client = new T.TelegramClient(new T.sessions.StringSession(store('session')), apiId, apiHash,
       { connectionRetries: 5, useWSS: true, deviceModel: 'Kho anh web', systemVersion: 'iOS', appVersion: '1.0' });
     await client.start({
-      phoneNumber: () => ask('Số điện thoại, ví dụ +84…'),
-      phoneCode: () => { $('msg').textContent = 'Mã đăng nhập đã gửi vào app Telegram.'; return ask('Mã đăng nhập'); },
-      password: () => ask('Mật khẩu 2 bước', 'password'),
-      onError: e => { $('msg').textContent = 'Lỗi: ' + e.message; return false; }
+      phoneNumber: () => ask('Phone number, e.g. +84…'),
+      phoneCode: () => { $('msg').textContent = 'A login code was sent to your Telegram app.'; return ask('Login code'); },
+      password: () => ask('Two-step password', 'password'),
+      onError: e => { $('msg').textContent = 'Error: ' + e.message; return false; }
     });
     localStorage.setItem('session', client.session.save());
     localStorage.setItem('aid', apiId); localStorage.setItem('hash', apiHash);
@@ -112,7 +112,7 @@ async function connect() {
   } catch (e) {
     formHidden(false);
     $('login').onsubmit = ev => { ev.preventDefault(); location.reload(); };
-    $('msg').textContent = 'Không kết nối được: ' + e.message;
+    $('msg').textContent = 'Could not connect: ' + e.message;
   }
 }
 
@@ -131,7 +131,7 @@ async function load() {
   while (g === gen) {
     let list;
     try { list = await client.getMessages('me', { limit: 100, offsetId }); }
-    catch (e) { alert('Không tải được: ' + e.message); return; }
+    catch (e) { alert('Could not load: ' + e.message); return; }
     if (g !== gen) return;
     if (!list.length) return makeCovers();
     offsetId = list.at(-1).id;
@@ -186,7 +186,7 @@ async function loadCover(d) {
     }
   }
   const b = await client.downloadMedia(m, t ? { thumb: t.type } : {});
-  if (!b?.length) throw new Error('dữ liệu rỗng');
+  if (!b?.length) throw new Error('empty data');
   showCover(d, new Blob([b], { type: 'image/jpeg' }));
 }
 addEventListener('resize', () => {
@@ -234,17 +234,20 @@ async function videoThumb(f) {
 // tạo ảnh bìa ngầm: tải từng video vào RAM, cắt một khung hình, chỉ lưu ảnh nhỏ
 const MAX_BG = 50e6;
 let bg = store('bg') !== '0', making = false;
-const bgLabel = left => { $('bg').textContent = `Tạo bìa ngầm: ${bg ? 'Bật' : 'Tắt'}` + (bg && left ? ` · còn ${left}` : ''); };
+const tried = new Set();
+const bgLabel = left => { $('bg').textContent = `Background covers: ${bg ? 'On' : 'Off'}` + (bg && left ? ` · ${left} left` : ''); };
 async function makeCovers() {
   if (making) return;
   making = true;
   const bad = new Set(JSON.parse(store('bad') || '[]'));
-  const todo = items.filter(m => m.blank && isVideo(m) && !bad.has(m.id) && Number(m.media.document.size) <= MAX_BG && !m.tile.querySelector('img'));
-  let left = todo.length;
-  for (const m of todo) {
+  const next = () => items.filter(m => m.blank && isVideo(m) && !bad.has(m.id) && !tried.has(m.id) && Number(m.media.document.size) <= MAX_BG && !m.tile.querySelector('img'));
+  let todo;
+  while ((todo = next()).length) {
+    const m = todo[0];
     while (!$('view').hidden) await new Promise(r => setTimeout(r, 500));
     if (!bg || document.hidden) break;
-    bgLabel(left);
+    bgLabel(todo.length);
+    tried.add(m.id);
     try {
       const buf = await client.downloadMedia(m, {});
       const cover = await videoThumb(new Blob([buf], { type: m.media.document.mimeType }));
@@ -255,7 +258,6 @@ async function makeCovers() {
         bad.add(m.id); localStorage.setItem('bad', JSON.stringify([...bad]));
       }
     } catch (e) { console.warn(e); }
-    left--;
   }
   making = false;
   bgLabel(0);
@@ -281,11 +283,11 @@ async function open(i) {
   $('view').hidden = false; document.body.style.overflow = 'hidden';
   const preview = m.tile.querySelector('img');
   $('stage').replaceChildren(...(preview ? [preview.cloneNode()] : []));
-  $('status').textContent = 'Đang tải…';
+  $('status').textContent = 'Loading…';
   try {
     const type = m.photo ? 'image/jpeg' : m.document.mimeType;
     const blob = new Blob([await client.downloadMedia(m, {
-      progressCallback: (a, b) => { if (my === token) $('status').textContent = `Đang tải ${Math.round(Number(a) / Number(b) * 100)}%`; }
+      progressCallback: (a, b) => { if (my === token) $('status').textContent = `Loading ${Math.round(Number(a) / Number(b) * 100)}%`; }
     })], { type });
     if (my !== token) return;
     file = new File([blob], `tg-${m.id}.${type.split('/')[1].replace('quicktime', 'mov')}`, { type });
@@ -296,7 +298,7 @@ async function open(i) {
     if (el.tagName === 'VIDEO') el.addEventListener('timeupdate', () => saveCover(m, el).catch(() => {}), { once: true });
     $('stage').replaceChildren(el);
     $('status').textContent = '';
-  } catch (e) { if (my === token) $('status').textContent = 'Lỗi tải: ' + e.message; }
+  } catch (e) { if (my === token) $('status').textContent = 'Load failed: ' + e.message; }
 }
 function close() {
   token++; $('view').hidden = true; $('stage').replaceChildren(); document.body.style.overflow = '';
@@ -344,12 +346,12 @@ $('save').onclick = () => {
 };
 $('del').onclick = async () => {
   const m = cur;
-  if (!confirm('Xoá mục này khỏi Saved Messages? Không khôi phục được.')) return;
+  if (!confirm('Delete this from Saved Messages? This cannot be undone.')) return;
   try {
     await client.deleteMessages('me', [m.id], { revoke: true });
     await (await covers())?.delete(`./c/${m.id}`);
     items.splice(items.indexOf(m), 1); close(); layout();
-  } catch (e) { alert('Không xoá được: ' + e.message); }
+  } catch (e) { alert('Could not delete: ' + e.message); }
 };
 $('add').onclick = () => $('file').click();
 $('file').onchange = async () => {
@@ -360,19 +362,23 @@ $('file').onchange = async () => {
       const thumb = f.type.startsWith('video') ? await videoThumb(f) : undefined;
       await client.sendFile('me', { file: f, thumb, forceDocument: true, workers: 1 });
     }
-  } catch (e) { alert('Không tải lên được: ' + e.message); }
+  } catch (e) { alert('Upload failed: ' + e.message); }
   $('add').textContent = '+'; $('file').value = '';
   items = []; layout(); load();
 };
 $('out').onclick = async () => {
-  if (!confirm('Đăng xuất khỏi thiết bị này?')) return;
+  if (!confirm('Log out on this device?')) return;
   try { await client.invoke(new T.Api.auth.LogOut()); } catch {}
   await globalThis.caches?.delete('covers');
   localStorage.clear(); location.reload();
 };
 $('reset').onclick = async () => { await globalThis.caches?.delete('covers'); localStorage.clear(); location.reload(); };
 $('aid').value = store('aid'); $('hash').value = store('hash');
-$('login').onsubmit = e => { e.preventDefault(); $('login').onsubmit = x => x.preventDefault(); connect(); };
+$('login').onsubmit = e => {
+  e.preventDefault();
+  if (!+$('aid').value || !$('hash').value.trim()) return;
+  $('login').onsubmit = x => x.preventDefault(); connect();
+};
 if (store('session')) connect();
 </script>
 </body>
