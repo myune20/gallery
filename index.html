@@ -10,7 +10,7 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{background:#000;color:#f5f5f7;font:16px -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) var(--g) env(safe-area-inset-bottom);--g:8px}
+body{background:#000;color:#f5f5f7;font:16px -apple-system,system-ui,sans-serif;padding:0 var(--g) env(safe-area-inset-bottom);--g:8px}
 @media(min-width:700px){body{--g:16px}}
 [hidden]{display:none!important}
 #login{max-width:340px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
@@ -32,6 +32,9 @@ button{font-weight:600}
 #view{padding:calc(60px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom))}
 #status{position:absolute;top:calc(14px + env(safe-area-inset-top));font-size:13px;background:#000a;padding:4px 10px;border-radius:9px}
 #status:empty{display:none}
+#top{position:sticky;top:0;z-index:2;display:flex;justify-content:center;gap:8px;background:#000;padding-top:calc(8px + env(safe-area-inset-top))}
+#top button{padding:8px 14px;font-size:13px}
+#menu{position:absolute;top:100%;margin-top:6px;display:grid;gap:4px;padding:6px;min-width:150px;background:#121214;border-radius:18px}
 </style>
 </head>
 <body>
@@ -46,7 +49,11 @@ button{font-weight:600}
 </form>
 
 <main id="app" hidden>
-  <button id="bg" type="button" style="display:block;margin:8px auto 0;padding:8px 14px;font-size:13px;color:#9a9aa0"></button>
+  <div id="top">
+    <button id="fbtn" type="button">Filter</button>
+    <button id="bg" type="button"></button>
+    <div id="menu" hidden><button type="button" data-f="images">Images</button><button type="button" data-f="videos">Videos</button></div>
+  </div>
   <div id="grid"></div>
   <div id="grid2"></div>
   <div id="more"></div>
@@ -136,6 +143,21 @@ async function load() {
     items.sort((a, b) => a.blank - b.blank);
   }
 }
+/* ---------- filter ---------- */
+let filter = '';
+const match = m => !filter || (filter === 'videos') === isVideo(m);
+const shown = () => items.filter(match);
+$('fbtn').onclick = () => { $('menu').hidden = !$('menu').hidden; };
+$('menu').onclick = e => {
+  const f = e.target.dataset.f;
+  if (!f) return;
+  filter = filter === f ? '' : f; // bấm lại mục đang chọn để hiện tất cả
+  for (const b of $('menu').children) b.classList.toggle('primary', b.dataset.f === filter);
+  $('fbtn').textContent = filter ? `Filter: ${filter === 'videos' ? 'Videos' : 'Images'}` : 'Filter';
+  $('menu').hidden = true; layout(); scrollTo(0, 0);
+};
+document.addEventListener('click', e => { if (!e.target.closest('#top')) $('menu').hidden = true; });
+
 function layout() {
   ['grid', 'grid2'].forEach((id, k) => {
     $(id).replaceChildren(...Array.from({ length: cols }, () => Object.assign(document.createElement('div'), { className: 'col' })));
@@ -149,9 +171,10 @@ function place(m) {
     m.ratio = t ? t.h / t.w : 1;
     d.className = 'tile' + (m.document?.mimeType.startsWith('video') ? ' v' : '');
     d.style.aspectRatio = 1 / m.ratio;
-    d.onclick = () => open(items.indexOf(m));
+    d.onclick = () => open(shown().indexOf(m));
     d.msg = m; m.tile = d; lazy.observe(d);
   }
+  if (!match(m)) return;
   const k = m.blank ? 1 : 0, h = heights[k], i = h.indexOf(Math.min(...h));
   h[i] += m.ratio;
   $(k ? 'grid2' : 'grid').children[i].append(m.tile);
@@ -189,8 +212,8 @@ addEventListener('resize', () => {
 addEventListener('keydown', e => {
   if ($('view').hidden) return;
   if (e.key === 'Escape') close();
-  if (e.key === 'ArrowRight') open(items.indexOf(cur) + 1);
-  if (e.key === 'ArrowLeft') open(items.indexOf(cur) - 1);
+  if (e.key === 'ArrowRight') open(shown().indexOf(cur) + 1);
+  if (e.key === 'ArrowLeft') open(shown().indexOf(cur) - 1);
 });
 
 const isVideo = m => m.media.document?.mimeType.startsWith('video') === true;
@@ -271,8 +294,9 @@ async function saveCover(m, v) {
 
 /* ---------- xem toàn màn hình ---------- */
 async function open(i) {
-  if (i < 0 || i >= items.length) return;
-  const my = ++token, m = items[i]; cur = m;
+  const list = shown();
+  if (i < 0 || i >= list.length) return;
+  const my = ++token, m = list[i]; cur = m;
   URL.revokeObjectURL(url); zoom = 1; x = y = 0;
   $('view').hidden = false; document.body.style.overflow = 'hidden';
   const preview = m.tile.querySelector('img');
@@ -318,7 +342,7 @@ view.addEventListener('touchend', e => {
   }
   if (zoom > 1) return;
   if (dy > 110 && dy > Math.abs(dx)) close();
-  else if (Math.abs(dx) > 70) open(items.indexOf(cur) + (dx < 0 ? 1 : -1));
+  else if (Math.abs(dx) > 70) open(shown().indexOf(cur) + (dx < 0 ? 1 : -1));
   else move(0, 0, 1);
 });
 // chụm hai ngón trên lưới để đổi số cột (Safari iOS)
