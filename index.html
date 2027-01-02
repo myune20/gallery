@@ -5,39 +5,34 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#000000">
 <title>Gallery</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{background:#000;color:#f5f5f7;font:16px -apple-system,system-ui,sans-serif;padding:0 var(--g) env(safe-area-inset-bottom);--g:8px}
+body{--g:8px;background:#000;color:#f5f5f7;font:16px -apple-system,system-ui,sans-serif;padding:0 var(--g) env(safe-area-inset-bottom)}
 @media(min-width:700px){body{--g:16px}}
 [hidden]{display:none!important}
-#login{max-width:340px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 input,button{font:inherit;border:0;border-radius:14px;padding:14px;background:#1c1c1e;color:#fff}
 button{font-weight:600}
 .primary{background:#2aabee;color:#000}
+#login{max-width:340px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 #msg{color:#9a9aa0;font-size:14px;line-height:1.5}
-#grid,#grid2{display:flex;gap:var(--g);align-items:flex-start;padding-top:var(--g)}
-.col{flex:1;min-width:0;display:grid;gap:var(--g)}
-.tile{position:relative;border-radius:16px;overflow:hidden;background:#1c1c1e;cursor:pointer;font-size:12px;color:#9a9aa0;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-.tile img{width:100%;height:100%;object-fit:cover;display:block}
-.tile.v::after{content:"▶";position:absolute;right:8px;bottom:8px;background:#000a;border-radius:20px;padding:3px 9px;font-size:11px}
-@media(hover:hover){.tile:hover{filter:brightness(.8)}}
-#more{height:90px}
-#out{display:block;margin:0 auto 30px;background:none;color:#8a8a90;font-size:14px}
-#view{position:fixed;inset:0;background:#000;z-index:5;touch-action:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#stage img,#stage video{max-width:100vw;max-height:calc(100vh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:block;transition:transform .2s}
-#close{position:absolute;left:12px;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;padding:0;border-radius:50%;background:#1c1c1ecc;font-size:18px;z-index:1}
-#view{padding:calc(60px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom))}
-#status{position:absolute;top:calc(14px + env(safe-area-inset-top));font-size:13px;background:#000a;padding:4px 10px;border-radius:9px}
-#status:empty{display:none}
-#top{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;background:#000;padding-top:calc(8px + env(safe-area-inset-top))}
-#seg{display:flex;gap:2px;padding:3px;border-radius:14px;background:#0d0f16;border:1px solid #262a36}
+#top{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;background:#000;padding:calc(8px + env(safe-area-inset-top)) 0 8px}
 #top button{display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:13px;border-radius:11px}
+#seg{display:flex;gap:2px;padding:3px;border-radius:14px;background:#0d0f16;border:1px solid #262a36}
 #seg button{background:none;color:#9aa0ad}
 #seg button.on{background:#262a36;color:#fff}
 #seg svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#grid{display:flex;gap:var(--g);align-items:flex-start}
+.col{flex:1;min-width:0;display:grid;gap:var(--g)}
+.tile{position:relative;border-radius:16px;overflow:hidden;background:#1c1c1e;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile.v::after{content:"▶";position:absolute;right:8px;bottom:8px;background:#000a;border-radius:20px;padding:3px 9px;font-size:11px}
+#out{display:block;margin:40px auto;background:none;color:#8a8a90;font-size:14px}
+#view{position:fixed;inset:0;z-index:5;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;padding:calc(60px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom))}
+#stage img,#stage video{display:block;max-width:100vw;max-height:calc(100vh - 100px);max-height:calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom));transition:transform .2s}
+#close{position:absolute;left:12px;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;padding:0;border-radius:50%}
+#status{position:absolute;top:calc(20px + env(safe-area-inset-top));font-size:13px;color:#9a9aa0}
 </style>
 </head>
 <body>
@@ -53,13 +48,14 @@ button{font-weight:600}
 
 <main id="app" hidden>
   <div id="top">
-    <div id="seg"><button type="button" data-f="" class="on"><svg viewBox="0 0 24 24"><path d='M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'/></svg>All</button><button type="button" data-f="images"><svg viewBox="0 0 24 24"><path d='M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'/></svg>Images</button><button type="button" data-f="videos"><svg viewBox="0 0 24 24"><path d='M4 5h16v14H4zM10 9l5 3-5 3z'/></svg>Videos</button></div>
-    <button id="bg" type="button"></button>
-    
+    <div id="seg">
+      <button data-f="" class="on"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>All</button>
+      <button data-f="images"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/></svg>Images</button>
+      <button data-f="videos"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM10 9l5 3-5 3z"/></svg>Videos</button>
+    </div>
+    <button id="bg"></button>
   </div>
   <div id="grid"></div>
-  <div id="grid2"></div>
-  <div id="more"></div>
   <button id="out">Log out</button>
 </main>
 
@@ -72,17 +68,19 @@ button{font-weight:600}
 <script type="module">
 const $ = id => document.getElementById(id);
 const store = k => localStorage.getItem(k) || '';
-let T, client, items = [], gen = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const MAX_BG = 50e6, RECENT = 30;
 const autoCols = () => Math.max(2, Math.round(innerWidth / 260));
-let cols = +store('cols') || autoCols(), heights = [], cur = null, token = 0, url = '';
+let T, client, items = [], filter = '', cur = null, token = 0, url = '';
+let cols = +store('cols') || autoCols();
 
-/* ---------- đăng nhập ---------- */
+/* ---------- login ---------- */
 const formHidden = v => ['aid', 'hash', 'go', 'reset'].forEach(k => { $(k).hidden = v; });
 function ask(label, type = 'text') {
-  $('go').hidden = $('reset').hidden = false;
   return new Promise(resolve => {
     const i = $('ask');
-    i.hidden = false; i.value = ''; i.type = type; i.placeholder = label;
+    $('go').hidden = $('reset').hidden = i.hidden = false;
+    i.value = ''; i.type = type; i.placeholder = label;
     i.inputMode = type === 'password' ? 'text' : 'tel';
     $('go').textContent = 'Continue';
     $('login').onsubmit = e => { e.preventDefault(); if (i.value) resolve(i.value.trim()); };
@@ -90,17 +88,16 @@ function ask(label, type = 'text') {
   });
 }
 async function connect() {
-  const apiId = +$('aid').value, apiHash = $('hash').value.trim();
-  if (!apiId || !apiHash) return;
-  formHidden(!!store('session'));
-  $('msg').textContent = store('session') ? 'Opening your gallery…' : 'Loading and connecting…';
+  const apiId = +$('aid').value, apiHash = $('hash').value.trim(), saved = !!store('session');
+  formHidden(saved);
+  $('msg').textContent = saved ? 'Opening your gallery…' : 'Loading and connecting…';
   try {
     const { Buffer } = await import('https://esm.sh/buffer@6.0.3');
     globalThis.Buffer = Buffer;
     const mod = await import('https://esm.sh/telegram@2.26.22');
     T = mod.TelegramClient ? mod : mod.default;
     client = new T.TelegramClient(new T.sessions.StringSession(store('session')), apiId, apiHash,
-      { connectionRetries: 5, useWSS: true, deviceModel: 'Kho anh web', systemVersion: 'iOS', appVersion: '1.0' });
+      { connectionRetries: 5, useWSS: true, deviceModel: 'Gallery web', systemVersion: 'iOS', appVersion: '2.0' });
     await client.start({
       phoneNumber: () => ask('Phone number, e.g. +84…'),
       phoneCode: () => { $('msg').textContent = 'A login code was sent to your Telegram app.'; return ask('Login code'); },
@@ -111,7 +108,6 @@ async function connect() {
     localStorage.setItem('aid', apiId); localStorage.setItem('hash', apiHash);
     navigator.storage?.persist?.().catch(() => {});
     $('login').hidden = true; $('app').hidden = false;
-    layout();
     load();
   } catch (e) {
     formHidden(false);
@@ -120,84 +116,77 @@ async function connect() {
   }
 }
 
-/* ---------- lưới ảnh ---------- */
-const media = m => m.media?.photo || isVideo(m) || /^image\//.test(m.media?.document?.mimeType);
+/* ---------- media ---------- */
+const isVideo = m => {
+  const d = m.media?.document;
+  return !!d && (d.mimeType.startsWith('video') || d.attributes.some(a => a.className === 'DocumentAttributeVideo'));
+};
+const videoMime = m => m.media.document.mimeType.startsWith('video') ? m.media.document.mimeType : 'video/mp4';
+const isMedia = m => m.media?.photo || isVideo(m) || /^image\//.test(m.media?.document?.mimeType);
 const thumbOf = m => {
-  const s = (m.photo ? m.photo.sizes : m.document.thumbs || []).filter(x => x.w);
+  const s = (m.media.photo ? m.media.photo.sizes : m.media.document.thumbs || []).filter(x => x.w);
   return s.find(x => x.type === 'x') || s.find(x => x.type === 'm') || s.at(-1);
 };
+const covers = () => globalThis.caches ? caches.open('covers').catch(() => null) : null;
 
-// tải danh sách tin nhắn (chưa tải ảnh, video), mục không có ảnh bìa xếp cuối
-async function load() {
-  const g = ++gen;
-  const have = new Set((await (await covers())?.keys() || []).map(r => r.url.split('/').pop()));
-  let offsetId = 0;
-  while (g === gen) {
-    let list;
-    try { list = await client.getMessages('me', { limit: 100, offsetId }); }
-    catch (e) { alert('Could not load: ' + e.message); return; }
-    if (g !== gen) return;
-    if (!list.length) return makeCovers();
-    offsetId = list.at(-1).id;
-    for (const m of list) if (media(m)) {
-      m.blank = isVideo(m) && !thumbOf(m) && !have.has(String(m.id));
-      items.push(m); place(m);
-    }
-    items.sort((a, b) => a.blank - b.blank);
+/* ---------- grid ---------- */
+const shown = () => items.filter(m => !filter || (filter === 'videos') === isVideo(m));
+// newest first; only older videos without a cover go to the bottom
+function render() {
+  items.sort((a, b) => b.id - a.id);
+  const oldest = items[RECENT - 1]?.id || 0;
+  const low = m => m.blank && m.id < oldest;
+  items.sort((a, b) => low(a) - low(b) || b.id - a.id);
+  const columns = Array.from({ length: cols }, () => Object.assign(document.createElement('div'), { className: 'col' }));
+  const heights = Array(cols).fill(0);
+  for (const m of shown()) {
+    const i = heights.indexOf(Math.min(...heights));
+    heights[i] += m.ratio;
+    columns[i].append(m.tile);
   }
+  $('grid').replaceChildren(...columns);
 }
-/* ---------- filter ---------- */
-let filter = '';
-const match = m => !filter || (filter === 'videos') === isVideo(m);
-const shown = () => items.filter(match);
-$('seg').onclick = e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  filter = b.dataset.f;
-  for (const x of $('seg').children) x.classList.toggle('on', x === b);
-  layout(); scrollTo(0, 0); refresh();
-};
-
-// lấy mục mới gửi lên Telegram khi quay lại app (iPhone giữ app chạy nền, không tự tải lại)
+function add(list, have) {
+  const known = new Set(items.map(m => m.id));
+  const fresh = list.filter(m => isMedia(m) && !known.has(m.id));
+  for (const m of fresh) {
+    const t = thumbOf(m), d = document.createElement('div');
+    m.ratio = t ? t.h / t.w : 1;
+    m.blank = isVideo(m) && !t && !have.has(String(m.id));
+    d.className = 'tile' + (isVideo(m) ? ' v' : '');
+    d.style.aspectRatio = 1 / m.ratio;
+    d.onclick = () => open(m);
+    d.msg = m; m.tile = d; lazy.observe(d);
+    items.push(m);
+  }
+  if (fresh.length) render();
+}
+const coverIds = async () => new Set((await (await covers())?.keys() || []).map(r => r.url.split('/').pop()));
+async function load() {
+  const have = await coverIds();
+  try {
+    for (let offsetId = 0; ;) {
+      const list = await client.getMessages('me', { limit: 100, offsetId });
+      if (!list.length) break;
+      offsetId = list.at(-1).id;
+      add(list, have);
+    }
+    makeCovers();
+  } catch (e) { alert('Could not load: ' + e.message); }
+}
 let checking = false;
 async function refresh() {
-  if (checking || !items.length) return;
+  if (checking || $('app').hidden) return;
   checking = true;
   try {
     if (!client.connected) await client.connect();
-    const known = new Set(items.map(m => m.id));
-    const fresh = (await client.getMessages('me', { limit: 100 })).filter(m => media(m) && !known.has(m.id));
-    if (fresh.length) {
-      for (const m of fresh) m.blank = isVideo(m) && !thumbOf(m);
-      items.push(...fresh);
-      items.sort((a, b) => a.blank - b.blank || b.id - a.id);
-      layout(); makeCovers();
-    }
+    const late = sleep(15000).then(() => { throw new Error('timeout'); });
+    add(await Promise.race([client.getMessages('me', { limit: 100 }), late]), await coverIds());
+    makeCovers();
   } catch (e) { console.warn(e); } finally { checking = false; }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
-function layout() {
-  ['grid', 'grid2'].forEach((id, k) => {
-    $(id).replaceChildren(...Array.from({ length: cols }, () => Object.assign(document.createElement('div'), { className: 'col' })));
-    heights[k] = Array(cols).fill(0);
-  });
-  items.forEach(place);
-}
-function place(m) {
-  if (!m.tile) {
-    const t = thumbOf(m), d = document.createElement('div');
-    m.ratio = t ? t.h / t.w : 1;
-    d.className = 'tile' + (isVideo(m) ? ' v' : '');
-    d.style.aspectRatio = 1 / m.ratio;
-    d.onclick = () => open(shown().indexOf(m));
-    d.msg = m; m.tile = d; lazy.observe(d);
-  }
-  if (!match(m)) return;
-  const k = m.blank ? 1 : 0, h = heights[k], i = h.indexOf(Math.min(...h));
-  h[i] += m.ratio;
-  $(k ? 'grid2' : 'grid').children[i].append(m.tile);
-}
+/* ---------- covers ---------- */
 const queue = []; let active = 0;
 const lazy = new IntersectionObserver(es => {
   for (const e of es) if (e.isIntersecting) { lazy.unobserve(e.target); queue.push(e.target); }
@@ -205,64 +194,39 @@ const lazy = new IntersectionObserver(es => {
 }, { rootMargin: '600px' });
 function pump() {
   while (active < 4 && queue.length) {
-    const d = queue.shift();
     active++;
-    loadCover(d)
-      .catch(e => { console.warn(e); d.msg.blank = true; d.replaceChildren(); place(d.msg); })
-      .finally(() => { active--; pump(); });
+    loadCover(queue.shift().msg).catch(e => console.warn(e)).finally(() => { active--; pump(); });
   }
 }
-async function loadCover(d) {
-  const m = d.msg, t = thumbOf(m);
-  if (isVideo(m)) {
-    if (!t) {
-      const saved = await (await covers())?.match(`./c/${m.id}`);
-      if (saved) return showCover(d, await saved.blob());
-      return;
-    }
+async function loadCover(m) {
+  const t = thumbOf(m);
+  if (isVideo(m) && !t) {
+    const saved = await (await covers())?.match(`./c/${m.id}`);
+    if (saved) showCover(m, await saved.blob());
+    return;
   }
   const b = await client.downloadMedia(m, t ? { thumb: t.type } : {});
-  if (!b?.length) throw new Error('empty data');
-  showCover(d, new Blob([b], { type: 'image/jpeg' }));
+  if (b?.length) showCover(m, new Blob([b], { type: 'image/jpeg' }));
 }
-addEventListener('resize', () => {
-  if (!store('cols') && !$('app').hidden && autoCols() !== cols) { cols = autoCols(); layout(); }
-});
-addEventListener('keydown', e => {
-  if ($('view').hidden) return;
-  if (e.key === 'Escape') close();
-  if (e.key === 'ArrowRight') open(shown().indexOf(cur) + 1);
-  if (e.key === 'ArrowLeft') open(shown().indexOf(cur) - 1);
-});
-
-const isVideo = m => {
-  const d = m.media?.document;
-  return !!d && (d.mimeType.startsWith('video') || d.attributes.some(a => a.className === 'DocumentAttributeVideo'));
-};
-const videoMime = m => m.media.document.mimeType.startsWith('video') ? m.media.document.mimeType : 'video/mp4';
-globalThis.caches?.delete('media'); // dọn video bản cũ đã lưu trên máy
-const covers = () => globalThis.caches ? caches.open('covers').catch(() => null) : null;
-
-/* ---------- ảnh bìa video ---------- */
+function showCover(m, blob) {
+  const img = new Image();
+  img.onload = () => { m.ratio = img.naturalHeight / img.naturalWidth; m.tile.style.aspectRatio = 1 / m.ratio; };
+  img.src = URL.createObjectURL(blob);
+  m.blank = false;
+  m.tile.replaceChildren(img);
+}
+const keepCover = async (m, blob) => (await covers())?.put(`./c/${m.id}`, new Response(blob)).catch(() => {});
 function frame(v) {
   const k = 320 / Math.max(v.videoWidth, v.videoHeight), c = document.createElement('canvas');
   c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
   c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(r, 'image/jpeg', .8));
 }
-function showCover(d, blob) {
-  const img = new Image();
-  img.onload = () => { d.msg.ratio = img.naturalHeight / img.naturalWidth; d.style.aspectRatio = 1 / d.msg.ratio; };
-  img.src = URL.createObjectURL(blob);
-  d.style.padding = '';
-  d.replaceChildren(img);
-}
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function videoThumb(f) {
-  const v = document.createElement('video'), src = URL.createObjectURL(f);
+async function grab(file) {
+  const v = document.createElement('video'), src = URL.createObjectURL(file);
   v.muted = v.playsInline = true; v.preload = 'auto';
   v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-  // iOS cần video nằm trong trang thì mới giải mã khung hình
+  // iOS only decodes frames for a video that is in the page
   v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
   const wait = name => new Promise((ok, no) => { v.addEventListener(name, ok, { once: true }); v.addEventListener('error', no, { once: true }); setTimeout(no, 10000); });
   try {
@@ -272,13 +236,9 @@ async function videoThumb(f) {
     if (playing) for (let i = 0; i < 50 && v.currentTime < .3 && !v.ended; i++) await sleep(100);
     else { const seeked = wait('seeked'); v.currentTime = Math.min(1, v.duration / 2) || .1; await seeked; }
     await sleep(200);
-    const b = v.videoWidth && await frame(v);
-    return b ? new File([b], 'thumb.jpg', { type: 'image/jpeg' }) : undefined;
-  } catch {} finally { v.pause(); v.remove(); URL.revokeObjectURL(src); }
+    return v.videoWidth ? await frame(v) : null;
+  } catch { return null; } finally { v.pause(); v.remove(); URL.revokeObjectURL(src); }
 }
-
-// tạo ảnh bìa ngầm: tải từng video vào RAM, cắt một khung hình, chỉ lưu ảnh nhỏ
-const MAX_BG = 50e6;
 let bg = store('bg') !== '0', making = false;
 const tried = new Set();
 const bgLabel = () => { $('bg').textContent = `Cover: ${bg ? 'On' : 'Off'}`; };
@@ -286,81 +246,67 @@ async function makeCovers() {
   if (making) return;
   making = true;
   const bad = new Set(JSON.parse(store('bad2') || '[]'));
-  const next = () => items.filter(m => m.blank && isVideo(m) && !bad.has(m.id) && !tried.has(m.id) && Number(m.media.document.size) <= MAX_BG && !m.tile.querySelector('img'));
-  let todo;
-  while ((todo = next()).length) {
-    const m = todo[0];
-    while (!$('view').hidden) await new Promise(r => setTimeout(r, 500));
-    if (!bg || document.hidden) break;
-    bgLabel();
+  const next = () => items.find(m => m.blank && isVideo(m) && !bad.has(m.id) && !tried.has(m.id) && Number(m.media.document.size) <= MAX_BG);
+  for (let m; bg && !document.hidden && (m = next());) {
+    if (!$('view').hidden) { await sleep(500); continue; }
     tried.add(m.id);
     try {
-      const buf = await client.downloadMedia(m, {});
-      const cover = await videoThumb(new Blob([buf], { type: videoMime(m) }));
-      if (cover) {
-        showCover(m.tile, cover);
-        await (await covers())?.put(`./c/${m.id}`, new Response(cover)).catch(() => {});
-      } else if (!document.hidden) {
-        bad.add(m.id); localStorage.setItem('bad2', JSON.stringify([...bad]));
-      }
+      const cover = await grab(new Blob([await client.downloadMedia(m, {})], { type: videoMime(m) }));
+      if (cover) { showCover(m, cover); await keepCover(m, cover); }
+      else if (!document.hidden) { bad.add(m.id); localStorage.setItem('bad2', JSON.stringify([...bad])); }
     } catch (e) { console.warn(e); }
   }
   making = false;
-  bgLabel();
-}
-bgLabel();
-$('bg').onclick = () => { bg = !bg; localStorage.setItem('bg', bg ? '1' : '0'); bgLabel(); if (bg) makeCovers(); };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) makeCovers(); });
-
-async function saveCover(m, v) {
-  if (!v.videoWidth || m.tile.querySelector('img')) return;
-  const blob = await frame(v);
-  if (!blob) return;
-  showCover(m.tile, blob);
-  m.blank = false; items.sort((a, b) => a.blank - b.blank); layout();
-  await (await covers())?.put(`./c/${m.id}`, new Response(blob)).catch(() => {});
 }
 
-/* ---------- xem toàn màn hình ---------- */
-async function open(i) {
-  const list = shown();
-  if (i < 0 || i >= list.length) return;
-  const my = ++token, m = list[i]; cur = m;
+/* ---------- viewer ---------- */
+let zoom = 1, x = 0, y = 0;
+async function open(m) {
+  if (!m) return;
+  const my = ++token; cur = m;
   URL.revokeObjectURL(url); zoom = 1; x = y = 0;
   $('view').hidden = false; document.body.style.overflow = 'hidden';
   const preview = m.tile.querySelector('img');
   $('stage').replaceChildren(...(preview ? [preview.cloneNode()] : []));
   $('status').textContent = 'Loading…';
   try {
-    const type = m.photo ? 'image/jpeg' : isVideo(m) ? videoMime(m) : m.document.mimeType;
-    const blob = new Blob([await client.downloadMedia(m, {
+    const type = m.media.photo ? 'image/jpeg' : isVideo(m) ? videoMime(m) : m.media.document.mimeType;
+    const data = await client.downloadMedia(m, {
       progressCallback: (a, b) => { if (my === token) $('status').textContent = `Loading ${Math.round(Number(a) / Number(b) * 100)}%`; }
-    })], { type });
+    });
     if (my !== token) return;
-    url = URL.createObjectURL(blob);
-    const el = document.createElement(type.startsWith('video') ? 'video' : 'img');
+    url = URL.createObjectURL(new Blob([data], { type }));
+    const el = document.createElement(isVideo(m) ? 'video' : 'img');
     el.src = url;
-    if (el.tagName === 'VIDEO') Object.assign(el, { controls: true, autoplay: true, playsInline: true, loop: true });
-    if (el.tagName === 'VIDEO') el.addEventListener('timeupdate', () => saveCover(m, el).catch(() => {}), { once: true });
+    if (isVideo(m)) {
+      Object.assign(el, { controls: true, autoplay: true, playsInline: true, loop: true });
+      el.addEventListener('timeupdate', async () => {
+        if (m.tile.querySelector('img') || !el.videoWidth) return;
+        const cover = await frame(el);
+        if (cover) { showCover(m, cover); render(); keepCover(m, cover); }
+      }, { once: true });
+    }
     $('stage').replaceChildren(el);
     $('status').textContent = '';
   } catch (e) { if (my === token) $('status').textContent = 'Load failed: ' + e.message; }
 }
+const step = d => { const list = shown(); open(list[list.indexOf(cur) + d]); };
 function close() {
   token++; $('view').hidden = true; $('stage').replaceChildren(); document.body.style.overflow = '';
 }
 
-/* ---------- gesture ---------- */
-let skip, sx, sy, x = 0, y = 0, bx, by, zoom = 1, lastTap = 0;
-const move = (dx, dy, s) => { const el = $('stage').firstChild; if (el) el.style.transform = `translate(${dx}px,${dy}px) scale(${s})`; };
+/* ---------- gestures ---------- */
 const view = $('view');
-view.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; bx = x; by = y;
-  skip = e.target.closest('#close') || (e.target.tagName === 'VIDEO' && sy > e.target.getBoundingClientRect().bottom - 70); }, { passive: true });
+let skip, sx, sy, bx, by, lastTap = 0;
+const move = (dx, dy, s) => { const el = $('stage').firstChild; if (el) el.style.transform = `translate(${dx}px,${dy}px) scale(${s})`; };
+view.addEventListener('touchstart', e => {
+  const t = e.touches[0]; sx = t.clientX; sy = t.clientY; bx = x; by = y;
+  skip = e.target.closest('#close') || (e.target.tagName === 'VIDEO' && sy > e.target.getBoundingClientRect().bottom - 70);
+}, { passive: true });
 view.addEventListener('touchmove', e => {
   if (skip) return;
   const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-  if (zoom > 1) { x = bx + dx; y = by + dy; move(x, y, zoom); }
-  else move(dx, dy, 1);
+  if (zoom > 1) { x = bx + dx; y = by + dy; move(x, y, zoom); } else move(dx, dy, 1);
 }, { passive: true });
 view.addEventListener('touchend', e => {
   if (skip) return;
@@ -371,32 +317,58 @@ view.addEventListener('touchend', e => {
   }
   if (zoom > 1) return;
   if (dy > 110 && dy > Math.abs(dx)) close();
-  else if (Math.abs(dx) > 70) open(shown().indexOf(cur) + (dx < 0 ? 1 : -1));
-  else move(0, 0, 1);
+  else { move(0, 0, 1); if (Math.abs(dx) > 70) step(dx < 0 ? 1 : -1); }
 });
-// chụm hai ngón trên lưới để đổi số cột (Safari iOS)
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('gestureend', e => {
   e.preventDefault();
   if (!view.hidden || $('app').hidden) return;
   const n = Math.min(6, Math.max(1, cols + (e.scale < 1 ? 1 : -1)));
-  if (n !== cols) { cols = n; localStorage.setItem('cols', n); layout(); }
+  if (n !== cols) { cols = n; localStorage.setItem('cols', n); render(); }
+});
+addEventListener('keydown', e => {
+  if (view.hidden) return;
+  if (e.key === 'Escape') close();
+  if (e.key === 'ArrowRight') step(1);
+  if (e.key === 'ArrowLeft') step(-1);
+});
+addEventListener('resize', () => {
+  if (!store('cols') && !$('app').hidden && autoCols() !== cols) { cols = autoCols(); render(); }
+});
+// iOS drops the connection in the background: reload after 30 s away
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if ($('app').hidden) return;
+  if (hiddenAt && Date.now() - hiddenAt > 30000 && view.hidden) location.reload();
+  else refresh();
 });
 
-/* ---------- nút ---------- */
+/* ---------- buttons ---------- */
 $('close').onclick = close;
+$('seg').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  filter = b.dataset.f;
+  for (const s of $('seg').children) s.classList.toggle('on', s === b);
+  render(); scrollTo(0, 0); refresh();
+};
+$('bg').onclick = () => { bg = !bg; localStorage.setItem('bg', bg ? '1' : '0'); bgLabel(); if (bg) makeCovers(); };
+const wipe = async () => { await globalThis.caches?.delete('covers'); localStorage.clear(); location.reload(); };
 $('out').onclick = async () => {
   if (!confirm('Log out on this device?')) return;
   try { await client.invoke(new T.Api.auth.LogOut()); } catch {}
-  await globalThis.caches?.delete('covers');
-  localStorage.clear(); location.reload();
+  wipe();
 };
-$('reset').onclick = async () => { await globalThis.caches?.delete('covers'); localStorage.clear(); location.reload(); };
+$('reset').onclick = wipe;
+
+globalThis.caches?.delete('media'); // remove videos cached by an old version
+bgLabel();
 $('aid').value = store('aid'); $('hash').value = store('hash');
 $('login').onsubmit = e => {
   e.preventDefault();
   if (!+$('aid').value || !$('hash').value.trim()) return;
-  $('login').onsubmit = x => x.preventDefault(); connect();
+  $('login').onsubmit = v => v.preventDefault(); connect();
 };
 if (store('session')) connect();
 </script>
