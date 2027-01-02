@@ -32,9 +32,12 @@ button{font-weight:600}
 #view{padding:calc(60px + env(safe-area-inset-top)) 0 calc(8px + env(safe-area-inset-bottom))}
 #status{position:absolute;top:calc(14px + env(safe-area-inset-top));font-size:13px;background:#000a;padding:4px 10px;border-radius:9px}
 #status:empty{display:none}
-#top{position:sticky;top:0;z-index:2;display:flex;justify-content:center;gap:8px;background:#000;padding-top:calc(8px + env(safe-area-inset-top))}
-#top button{padding:8px 14px;font-size:13px}
-#menu{position:absolute;top:100%;margin-top:6px;display:grid;gap:4px;padding:6px;min-width:150px;background:#121214;border-radius:18px}
+#top{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;background:#000;padding-top:calc(8px + env(safe-area-inset-top))}
+#seg{display:flex;gap:2px;padding:3px;border-radius:14px;background:#0d0f16;border:1px solid #262a36}
+#top button{display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:13px;border-radius:11px}
+#seg button{background:none;color:#9aa0ad}
+#seg button.on{background:#262a36;color:#fff}
+#seg svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -50,9 +53,9 @@ button{font-weight:600}
 
 <main id="app" hidden>
   <div id="top">
-    <button id="fbtn" type="button">Filter</button>
+    <div id="seg"><button type="button" data-f="" class="on"><svg viewBox="0 0 24 24"><path d='M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'/></svg>All</button><button type="button" data-f="images"><svg viewBox="0 0 24 24"><path d='M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'/></svg>Images</button><button type="button" data-f="videos"><svg viewBox="0 0 24 24"><path d='M4 5h16v14H4zM10 9l5 3-5 3z'/></svg>Videos</button></div>
     <button id="bg" type="button"></button>
-    <div id="menu" hidden><button type="button" data-f="images">Images</button><button type="button" data-f="videos">Videos</button></div>
+    
   </div>
   <div id="grid"></div>
   <div id="grid2"></div>
@@ -118,7 +121,7 @@ async function connect() {
 }
 
 /* ---------- lưới ảnh ---------- */
-const media = m => m.media?.photo || /^(image|video)\//.test(m.media?.document?.mimeType);
+const media = m => m.media?.photo || isVideo(m) || /^image\//.test(m.media?.document?.mimeType);
 const thumbOf = m => {
   const s = (m.photo ? m.photo.sizes : m.document.thumbs || []).filter(x => x.w);
   return s.find(x => x.type === 'x') || s.find(x => x.type === 'm') || s.at(-1);
@@ -147,16 +150,32 @@ async function load() {
 let filter = '';
 const match = m => !filter || (filter === 'videos') === isVideo(m);
 const shown = () => items.filter(match);
-$('fbtn').onclick = () => { $('menu').hidden = !$('menu').hidden; };
-$('menu').onclick = e => {
-  const f = e.target.dataset.f;
-  if (!f) return;
-  filter = filter === f ? '' : f; // bấm lại mục đang chọn để hiện tất cả
-  for (const b of $('menu').children) b.classList.toggle('primary', b.dataset.f === filter);
-  $('fbtn').textContent = filter ? `Filter: ${filter === 'videos' ? 'Videos' : 'Images'}` : 'Filter';
-  $('menu').hidden = true; layout(); scrollTo(0, 0);
+$('seg').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  filter = b.dataset.f;
+  for (const x of $('seg').children) x.classList.toggle('on', x === b);
+  layout(); scrollTo(0, 0); refresh();
 };
-document.addEventListener('click', e => { if (!e.target.closest('#top')) $('menu').hidden = true; });
+
+// lấy mục mới gửi lên Telegram khi quay lại app (iPhone giữ app chạy nền, không tự tải lại)
+let checking = false;
+async function refresh() {
+  if (checking || !items.length) return;
+  checking = true;
+  try {
+    if (!client.connected) await client.connect();
+    const known = new Set(items.map(m => m.id));
+    const fresh = (await client.getMessages('me', { limit: 100 })).filter(m => media(m) && !known.has(m.id));
+    if (fresh.length) {
+      for (const m of fresh) m.blank = isVideo(m) && !thumbOf(m);
+      items.push(...fresh);
+      items.sort((a, b) => a.blank - b.blank || b.id - a.id);
+      layout(); makeCovers();
+    }
+  } catch (e) { console.warn(e); } finally { checking = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
 function layout() {
   ['grid', 'grid2'].forEach((id, k) => {
@@ -169,7 +188,7 @@ function place(m) {
   if (!m.tile) {
     const t = thumbOf(m), d = document.createElement('div');
     m.ratio = t ? t.h / t.w : 1;
-    d.className = 'tile' + (m.document?.mimeType.startsWith('video') ? ' v' : '');
+    d.className = 'tile' + (isVideo(m) ? ' v' : '');
     d.style.aspectRatio = 1 / m.ratio;
     d.onclick = () => open(shown().indexOf(m));
     d.msg = m; m.tile = d; lazy.observe(d);
@@ -216,7 +235,11 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') open(shown().indexOf(cur) - 1);
 });
 
-const isVideo = m => m.media.document?.mimeType.startsWith('video') === true;
+const isVideo = m => {
+  const d = m.media?.document;
+  return !!d && (d.mimeType.startsWith('video') || d.attributes.some(a => a.className === 'DocumentAttributeVideo'));
+};
+const videoMime = m => m.media.document.mimeType.startsWith('video') ? m.media.document.mimeType : 'video/mp4';
 globalThis.caches?.delete('media'); // dọn video bản cũ đã lưu trên máy
 const covers = () => globalThis.caches ? caches.open('covers').catch(() => null) : null;
 
@@ -234,29 +257,35 @@ function showCover(d, blob) {
   d.style.padding = '';
   d.replaceChildren(img);
 }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function videoThumb(f) {
-  const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
-  const src = URL.createObjectURL(f);
+  const v = document.createElement('video'), src = URL.createObjectURL(f);
+  v.muted = v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+  // iOS cần video nằm trong trang thì mới giải mã khung hình
+  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+  const wait = name => new Promise((ok, no) => { v.addEventListener(name, ok, { once: true }); v.addEventListener('error', no, { once: true }); setTimeout(no, 10000); });
   try {
-    await new Promise((ok, no) => {
-      const seek = () => { v.pause(); v.currentTime = Math.min(1, v.duration / 2); };
-      v.onloadedmetadata = () => v.play().then(seek, seek);
-      v.onseeked = () => setTimeout(ok, 150); v.onerror = no; setTimeout(no, 8000);
-      v.src = src; v.load();
-    });
-    const b = await frame(v);
-    return b && new File([b], 'thumb.jpg', { type: 'image/jpeg' });
-  } catch {} finally { URL.revokeObjectURL(src); }
+    document.body.append(v);
+    const meta = wait('loadedmetadata'); v.src = src; v.load(); await meta;
+    const playing = await Promise.race([v.play().then(() => true, () => false), sleep(3000)]);
+    if (playing) for (let i = 0; i < 50 && v.currentTime < .3 && !v.ended; i++) await sleep(100);
+    else { const seeked = wait('seeked'); v.currentTime = Math.min(1, v.duration / 2) || .1; await seeked; }
+    await sleep(200);
+    const b = v.videoWidth && await frame(v);
+    return b ? new File([b], 'thumb.jpg', { type: 'image/jpeg' }) : undefined;
+  } catch {} finally { v.pause(); v.remove(); URL.revokeObjectURL(src); }
 }
+
 // tạo ảnh bìa ngầm: tải từng video vào RAM, cắt một khung hình, chỉ lưu ảnh nhỏ
 const MAX_BG = 50e6;
 let bg = store('bg') !== '0', making = false;
 const tried = new Set();
-const bgLabel = () => { $('bg').textContent = `Background covers: ${bg ? 'On' : 'Off'}`; };
+const bgLabel = () => { $('bg').textContent = `Cover: ${bg ? 'On' : 'Off'}`; };
 async function makeCovers() {
   if (making) return;
   making = true;
-  const bad = new Set(JSON.parse(store('bad') || '[]'));
+  const bad = new Set(JSON.parse(store('bad2') || '[]'));
   const next = () => items.filter(m => m.blank && isVideo(m) && !bad.has(m.id) && !tried.has(m.id) && Number(m.media.document.size) <= MAX_BG && !m.tile.querySelector('img'));
   let todo;
   while ((todo = next()).length) {
@@ -267,12 +296,12 @@ async function makeCovers() {
     tried.add(m.id);
     try {
       const buf = await client.downloadMedia(m, {});
-      const cover = await videoThumb(new Blob([buf], { type: m.media.document.mimeType }));
+      const cover = await videoThumb(new Blob([buf], { type: videoMime(m) }));
       if (cover) {
         showCover(m.tile, cover);
         await (await covers())?.put(`./c/${m.id}`, new Response(cover)).catch(() => {});
       } else if (!document.hidden) {
-        bad.add(m.id); localStorage.setItem('bad', JSON.stringify([...bad]));
+        bad.add(m.id); localStorage.setItem('bad2', JSON.stringify([...bad]));
       }
     } catch (e) { console.warn(e); }
   }
@@ -303,7 +332,7 @@ async function open(i) {
   $('stage').replaceChildren(...(preview ? [preview.cloneNode()] : []));
   $('status').textContent = 'Loading…';
   try {
-    const type = m.photo ? 'image/jpeg' : m.document.mimeType;
+    const type = m.photo ? 'image/jpeg' : isVideo(m) ? videoMime(m) : m.document.mimeType;
     const blob = new Blob([await client.downloadMedia(m, {
       progressCallback: (a, b) => { if (my === token) $('status').textContent = `Loading ${Math.round(Number(a) / Number(b) * 100)}%`; }
     })], { type });
